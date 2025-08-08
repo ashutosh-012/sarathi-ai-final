@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from typing import List
 from langchain_google_genai import GoogleGenerativeAIEmbeddings, ChatGoogleGenerativeAI
 from langchain_community.vectorstores import FAISS
-from langchain_community.document_loaders import UnstructuredFileLoader
+from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnablePassthrough
@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 if os.getenv("GOOGLE_API_KEY") is None:
-    raise ValueError("GOOGLE_API_KEY not found in .env file. Please create it.")
+    raise ValueError("GOOGLE_API_KEY not found in .env file or environment variables.")
 
 EXPECTED_TOKEN = "a3ea6de92d7b919abfb105254eacf1ae1f661734c0f5efacf1287672fa727d0f"
 auth_scheme = HTTPBearer()
@@ -42,13 +42,13 @@ def process_document_and_answer(doc_url: str, questions: List[str]) -> List[str]
     try:
         response = requests.get(doc_url)
         response.raise_for_status()
-        temp_doc_path = "temp_policy_document"
-        with open(temp_doc_path, "wb") as f:
+        temp_pdf_path = "temp_policy.pdf"
+        with open(temp_pdf_path, "wb") as f:
             f.write(response.content)
     except requests.RequestException as e:
         raise HTTPException(status_code=400, detail=f"Failed to download document: {e}")
 
-    loader = UnstructuredFileLoader(temp_doc_path)
+    loader = PyPDFLoader(temp_pdf_path)
     docs = loader.load()
     text_splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
     splits = text_splitter.split_documents(docs)
@@ -86,7 +86,7 @@ def process_document_and_answer(doc_url: str, questions: List[str]) -> List[str]
         answer = rag_chain.invoke(question)
         answers.append(answer)
         
-    os.remove(temp_doc_path)
+    os.remove(temp_pdf_path)
     
     return answers
 

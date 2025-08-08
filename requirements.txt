@@ -8,5 +8,3 @@ faiss-cpu
 langchain-text-splitters
 requests
 python-dotenv
-unstructured
-python-magic-bin
